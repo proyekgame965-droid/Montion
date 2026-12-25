@@ -818,7 +818,7 @@ function initEngine() {
       scene.remove(old);actor.root.position.copy(pos);actor.root.rotation.copy(rot);scene.add(actor.root);
       return actor;
     };
-    state.mixamoPlayer=replace(player);player=state.mixamoPlayer.root;state.player=player;
+    state.mixamoPlayer=replace(player);player=state.mixamoPlayer.root;player.visible=false;state.player=player;
     state.mixamoActors=[];
     allies.forEach(a=>{a.mixamo=replace(a.mesh);a.mesh=a.mixamo.root;state.mixamoActors.push(a.mixamo);});
     opponents.forEach(a=>{a.mixamo=replace(a.mesh);a.mesh=a.mixamo.root;state.mixamoActors.push(a.mixamo);});
