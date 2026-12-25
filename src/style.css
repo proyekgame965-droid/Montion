@@ -168,3 +168,6 @@ button { cursor: pointer; }
   .joystick { width:96px; height:96px; }
   .stick-knob { left:25px; top:25px; }
 }
+
+.toast { position:fixed; z-index:80; left:50%; bottom:calc(84px + env(safe-area-inset-bottom)); transform:translate(-50%,12px); max-width:calc(100% - 28px); padding:11px 16px; border-radius:12px; color:#142215; background:#d4fa89; font-size:11px; font-weight:800; text-align:center; box-shadow:0 10px 35px rgba(0,0,0,.28); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; }
+.toast.show { opacity:1; transform:translate(-50%,0); }
