@@ -393,20 +393,34 @@ function initEngine() {
     const net=new THREE.Mesh(new THREE.BoxGeometry(.15,2.4,7.3),new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.16}));net.position.set(x+dir*1.7,1.2,0);scene.add(net);
   }
   addGoal(55,1);addGoal(-55,-1);
-  // A compact, instanced crowd gives the arena a filled match-day atmosphere.
-  const crowdGeo=new THREE.BoxGeometry(.34,.68,.28);
-  const crowdMats=[0xe9e5ce,0xd95b46,0x3c75ad,0xd9bd50,0x334b42].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
+  // Match-day crowd: instanced human silhouettes with separate heads and varied kit colors.
+  // The crowd is generated procedurally, so the APK contains no filler images or oversized crowd packs.
+  const crowdBodyGeo=new THREE.CapsuleGeometry(.14,.28,3,7);
+  const crowdHeadGeo=new THREE.SphereGeometry(.092,8,6);
+  const crowdBodyMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1});
+  const crowdHeadMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.96});
+  const crowdColors=[0xe9e5ce,0xd95b46,0x3c75ad,0xd9bd50,0x334b42,0x6f4b9a,0x6da68a];
+  const skinColors=[0xb87b58,0x8d573d,0xd29a72,0x70452f,0xc58d6a];
   const rng=seeded(4481);
   for(const side of [-1,1]){
     for(let band=0;band<4;band++){
-      const mesh=new THREE.InstancedMesh(crowdGeo,crowdMats[band%crowdMats.length],170);
-      const dummy=new THREE.Object3D();
+      const bodies=new THREE.InstancedMesh(crowdBodyGeo,crowdBodyMat,170);
+      const heads=new THREE.InstancedMesh(crowdHeadGeo,crowdHeadMat,170);
+      const dummy=new THREE.Object3D(),headDummy=new THREE.Object3D();
       for(let i=0;i<170;i++){
-        dummy.position.set((rng()-.5)*110,3.6+band*1.05,side*(40+band*1.45)+(rng()-.5)*1.6);
-        dummy.rotation.y=rng()*Math.PI*2;dummy.scale.set(.7+rng()*.4,.7+rng()*.7,.7+rng()*.3);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
-        mesh.setColorAt(i,new THREE.Color(crowdMats[Math.floor(rng()*crowdMats.length)].color));
+        const x=(rng()-.5)*110,z=side*(40+band*1.45)+(rng()-.5)*1.6;
+        const y=3.48+band*1.05;
+        const sx=.78+rng()*.34,sy=.82+rng()*.38;
+        dummy.position.set(x,y,z);dummy.rotation.y=(rng()-.5)*.55;dummy.scale.set(sx,sy,.8);dummy.updateMatrix();
+        bodies.setMatrixAt(i,dummy.matrix);
+        bodies.setColorAt(i,new THREE.Color(crowdColors[Math.floor(rng()*crowdColors.length)]));
+        headDummy.position.set(x,y+.34*sy,z);headDummy.rotation.y=dummy.rotation.y;
+        headDummy.scale.set(sx*.82,sy*.82,.82);headDummy.updateMatrix();
+        heads.setMatrixAt(i,headDummy.matrix);
+        heads.setColorAt(i,new THREE.Color(skinColors[Math.floor(rng()*skinColors.length)]));
       }
-      scene.add(mesh);
+      bodies.instanceMatrix.needsUpdate=true;heads.instanceMatrix.needsUpdate=true;
+      scene.add(bodies,heads);
     }
   }
   const standMat=new THREE.MeshStandardMaterial({color:0x344c42});
@@ -422,9 +436,31 @@ function initEngine() {
   const player=makePlayer(0x245be2,0x15223c,career.player?.number || 10);scene.add(player);
   const povArms=createFirstPersonArms(0x245be2);camera.add(povArms);
   player.visible=false; // The POV camera sits inside the head; first-person arms remain visible.
-  const ball=new THREE.Mesh(new THREE.SphereGeometry(.34,20,16),new THREE.MeshStandardMaterial({color:0xf4f2df,roughness:.42}));
+  function createMatchBallTexture(){
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+    const ctx=canvas.getContext('2d');ctx.fillStyle='#f5f2e8';ctx.fillRect(0,0,512,256);
+    const radius=25,stepX=radius*1.72,stepY=radius*1.5;
+    for(let row=-1;row<9;row++){
+      for(let col=-1;col<13;col++){
+        const cx=col*stepX+(row%2)*stepX*.5,cy=row*stepY;
+        const dark=((row*7+col*5)%5===0)||((row+col*3)%11===0);
+        ctx.beginPath();
+        for(let p=0;p<6;p++){
+          const angle=Math.PI/3*p+Math.PI/6;
+          const x=cx+Math.cos(angle)*radius,y=cy+Math.sin(angle)*radius;
+          if(p===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+        }
+        ctx.closePath();ctx.fillStyle=dark?'#202a29':'#f2efe5';ctx.fill();
+        ctx.strokeStyle='#8b938c';ctx.lineWidth=2.2;ctx.stroke();
+      }
+    }
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.colorSpace=THREE.SRGBColorSpace;texture.wrapS=THREE.RepeatWrapping;
+    return texture;
+  }
+  const ball=new THREE.Mesh(new THREE.SphereGeometry(.34,28,22),new THREE.MeshStandardMaterial({map:createMatchBallTexture(),roughness:.43}));
   ball.position.set(-8,.35,0);scene.add(ball);
-  const ballLines=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(.345,1)),new THREE.LineBasicMaterial({color:0x39443c}));ball.add(ballLines);
+  const ballLines=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(.345,1)),new THREE.LineBasicMaterial({color:0x39443c,transparent:true,opacity:.16}));ball.add(ballLines);
   const allies=[],opponents=[];
   const formation=[[-20,-22],[-27,-11],[-28,10],[-20,22],[-5,-25],[-7,-12],[-6,12],[-5,25],[11,-12],[12,12]];
   formation.forEach((p,i)=>{
