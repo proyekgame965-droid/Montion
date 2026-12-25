@@ -1,0 +1,9 @@
+{
+  "appId": "com.proyekgame.montion",
+  "appName": "Montion",
+  "webDir": "dist",
+  "backgroundColor": "#081713",
+  "server": {
+    "androidScheme": "https"
+  }
+}
