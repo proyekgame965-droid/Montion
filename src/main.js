@@ -420,6 +420,7 @@ function initEngine() {
   }
   const player=makePlayer(0x245be2,0x15223c,career.player?.number || 10);scene.add(player);
   const povArms=createFirstPersonArms(0x245be2);camera.add(povArms);
+  player.visible=false; // The POV camera sits inside the head; first-person arms remain visible.
   const ball=new THREE.Mesh(new THREE.SphereGeometry(.34,20,16),new THREE.MeshStandardMaterial({color:0xf4f2df,roughness:.42}));
   ball.position.set(-8,.35,0);scene.add(ball);
   const ballLines=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(.345,1)),new THREE.LineBasicMaterial({color:0x39443c}));ball.add(ballLines);
@@ -536,7 +537,7 @@ function initEngine() {
     state.goalCooldown=2.5;
     if(team===0){
       state.home++;career.goals++;career.fans+=35;career.money+=120;career.reputation+=1;addXP(48);
-      if(state.playerPassChain){state.matchStats.assists++;career.assists++;toastInMatch('GOAL! ASSIST KAMU!');}
+      if(state.playerPassChain){state.matchStats.assists++;toastInMatch('GOAL! ASSIST KAMU!');}
       else toastInMatch('GOOOAL! '+career.player.name);
     } else {state.away++;toastInMatch('GOAL FOR OPPONENT');}
     state.hasBall=true;state.aiCarrier=null;state.enemyCarrier=null;state.pendingReceiver=null;state.pendingTeam=null;
