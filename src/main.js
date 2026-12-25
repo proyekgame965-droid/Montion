@@ -36,7 +36,8 @@ function loadCareer() {
 function refreshOverall() {
   const a=career.attributes || defaults.attributes;
   const values=['pace','shooting','passing','dribbling','defending','physical'].map(k=>Number(a[k] || 60));
-  career.ovr=Math.min(99,Math.max(40,Math.round(values.reduce((x,y)=>x+y,0)/values.length)));
+  const levelBonus=Math.floor(Math.max(0,career.level-1)*.35);
+  career.ovr=Math.min(99,Math.max(40,Math.round(values.reduce((x,y)=>x+y,0)/values.length)+levelBonus));
 }
 function save() { localStorage.setItem(STORE, JSON.stringify(career)); }
 function safe(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -47,7 +48,7 @@ function addXP(n) {
   while (career.xp >= xpNeed()) {
     career.xp -= xpNeed();
     career.level++;
-    career.ovr = Math.min(99, career.ovr + 1);
+    refreshOverall();
     career.fans += 60;
     toast('LEVEL UP! Overall meningkat menjadi ' + career.ovr);
   }
@@ -518,7 +519,8 @@ function initEngine() {
     const nearest=state.enemyCarrier?.mesh || opponents.slice().sort((a,b)=>a.mesh.position.distanceTo(player.position)-b.mesh.position.distanceTo(player.position))[0]?.mesh;
     if(nearest && nearest.position.distanceTo(player.position)<3.7){
       const defending=career.attributes?.defending || 60;
-      const chance=clamp(.42+defending*.004-(career.stamina<20?.16:0),.25,.84);
+      const physical=career.attributes?.physical || 60;
+      const chance=clamp(.34+defending*.0038+physical*.0018-(career.stamina<20?.16:0),.25,.84);
       if(Math.random()<chance){
         state.hasBall=true;state.enemyCarrier=null;state.pendingReceiver=null;state.pendingTeam=null;
         state.ballVelocity.set(0,0,0);state.lastPossession=0;state.matchStats.tackles++;
@@ -596,11 +598,15 @@ function initEngine() {
     const wish=right.multiplyScalar(state.input.x).add(f.multiplyScalar(state.input.y));
     const mag=Math.min(1,wish.length());if(mag>0)wish.normalize();
     const attrs=career.attributes||defaults.attributes,sprint=!!state.actions.sprint&&career.stamina>1;
-    const pace=6.25+(attrs.pace||60)*.026,fatigue=career.stamina<20?.78:career.stamina<45?.9:1;
+    const pace=6.25+(attrs.pace||60)*.026;
+    const fatigue=(career.stamina<20?.78:career.stamina<45?.9:1)
+      *(career.hunger<20?.93:1)*(career.hydration<20?.91:1)*(career.sleep<20?.9:1);
     const speed=pace*(sprint?1.43:1)*fatigue,oldPlayer=player.position.clone();
     player.position.add(wish.multiplyScalar(speed*dt*mag));
     player.position.x=clamp(player.position.x,-53,53);player.position.z=clamp(player.position.z,-33,33);player.rotation.y=-state.yaw;
-    if(sprint&&mag>.2)career.stamina=Math.max(0,career.stamina-dt*2.1);else career.stamina=Math.min(100,career.stamina+dt*.18);
+    const physicalRecovery=clamp((attrs.physical||60)/85,.72,1.12);
+    if(sprint&&mag>.2)career.stamina=Math.max(0,career.stamina-dt*(2.3/physicalRecovery));
+    else career.stamina=Math.min(100,career.stamina+dt*.18*physicalRecovery);
     const actualSpeed=oldPlayer.distanceTo(player.position)/Math.max(dt,.001);
     animateFootballer(player,actualSpeed,state.elapsed,{sprint,carrying:state.hasBall});
     animateFirstPersonArms(povArms,actualSpeed,state.elapsed,sprint,state.hasBall);
@@ -668,7 +674,8 @@ function initEngine() {
 
     if(state.hasBall){
       const ahead=forwardVector(),side=new THREE.Vector3(Math.cos(state.yaw),0,-Math.sin(state.yaw));
-      const touch=player.position.clone().add(ahead.multiplyScalar(.82)).add(side.multiplyScalar(Math.sin(state.elapsed*8)*.12));
+      const dribbling=attrs.dribbling||60;
+      const touch=player.position.clone().add(ahead.multiplyScalar(.62+dribbling*.0034)).add(side.multiplyScalar(Math.sin(state.elapsed*8)*(.2-dribbling*.00145)));
       ball.position.x=THREE.MathUtils.damp(ball.position.x,touch.x,13,dt);ball.position.z=THREE.MathUtils.damp(ball.position.z,touch.z,13,dt);
       ball.position.y=.35+Math.abs(Math.sin(state.elapsed*9))*.035;state.ballVelocity.set(0,0,0);ball.rotation.x+=dt*4;ball.rotation.z+=dt*5;
     } else if(state.aiCarrier){
