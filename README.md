@@ -1,61 +1,39 @@
-# MONTION — Football Career Beta
+# MONTION — Football Career Beta 0.3
 
-**Montion** is an Android-ready, 3D first-person football career prototype. It is built with Vite, Three.js and Capacitor.
+Landscape-first 3D football career game built with Vite, Three.js and Capacitor.
 
-## Beta 0.2 features
+## This upgrade
 
-- Player creation: name, nationality, age, shirt number, position and career origin story.
-- Career progression: XP, levels, overall rating, goals, wins, fans, money, reputation and trophy cabinet.
-- Manual daily life activities: gym, meals, hydration, sleep, football training and recovery.
-- Home and family hub.
-- 3D stadium scene with pitch markings, goals, stands and instanced crowd.
-- First-person POV match camera.
-- Touch joystick, drag-to-look and action buttons.
-- Control presets: Pro, PlayStation-style labels and Casual (the current beta uses the same core actions with different button labels).
-- Keyboard fallback: WASD/arrows to move, Shift to sprint, J pass, K shoot, L through pass, U tackle.
-- Match clock, score, shape-aware defensive pressure, timed support runs, lane-aware weighted passing, player attributes in match physics, goalkeeper reactions and dynamic match ratings.
-- Career stats, fans, rewards and unlockable milestones are saved locally on the device.
+- Native Android activity is patched to `screenOrientation="landscape"`.
+- Original animated MONTION studio intro (not copied from another game's logo/animation).
+- 3D city exploration with third-person character movement, touch joystick, drag look, sprint, streets, buildings, apartments, gym, cafe, academy, park, stadium, NPCs and minimap.
+- City hotspots trigger the existing career activities: gym, food, recovery, sleep, training and match entry.
+- Mixamo FBX runtime integration: loads a skinned player FBX and separate idle/walk/run/sprint/pass/shoot/tackle/celebrate animation clips when the account-exported files are present.
+- If Mixamo exports are absent, the existing procedural rig remains as a fallback. See `public/assets/mixamo/README.md`.
 
-## Run locally
+## Mixamo asset setup
 
-Requirements: Node.js 20+ and npm.
+Mixamo requires an Adobe ID. Export one character as FBX Binary / With Skin and compatible animation clips as FBX Binary / Without Skin. Use the same Mixamo skeleton. Put the exports at the exact paths in `public/assets/mixamo/README.md`.
+
+The repository does not pretend to contain Mixamo files that were not downloaded from the account. The loader is ready, but the exported FBX files still need to be supplied from the user's Mixamo session before the realistic animated character can replace the fallback.
+
+## Build
 
 ```bash
 npm install
 npm run dev
-```
-
-Open the local Vite URL in a browser. For a production web build:
-
-```bash
 npm run build
 ```
 
-## Build Android APK locally
-
-Install Android Studio / Android SDK and Java 21, then:
+Android build via GitHub Actions installs the Android SDK, generates the Capacitor project, patches MainActivity to landscape, then runs Gradle assembleDebug and uploads a prerelease APK.
 
 ```bash
-npm install
-npm run build
 npx cap add android
 npx cap sync android
-cd android
-./gradlew assembleDebug
+node scripts/patch-android.mjs
+cd android && ./gradlew assembleDebug
 ```
 
-The APK is created at `android/app/build/outputs/apk/debug/app-debug.apk`.
+APK: `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-## GitHub Actions
-
-- Pushes to `main` build the Android debug APK and upload it as the **Montion-Beta-APK** workflow artifact.
-- Pushing a tag that starts with `v` builds the APK and publishes it as a prerelease asset.
-- A manual run is also available from the Actions tab.
-
-The APK produced by this beta workflow is a **debug-signed test build**, not a Play Store production-signed release. Keep the debug APK private to test devices if appropriate. A production release needs a protected signing keystore and secrets.
-
-## Current beta scope
-
-This is a playable prototype foundation, not a full PES 2021-scale simulation. Player AI, rules, passing and match statistics are intentionally simplified. Real club/player databases, licensed kits, complete 11v11 tactical systems, referees, fouls, substitutions, online multiplayer, voice/commentary and advanced licensing, online multiplayer and full production motion capture are not included yet. Player bodies are articulated procedural models with kit details, player numbers, first-person arms and locomotion animation. The PlayStation preset changes the displayed action glyphs; controller hardware mapping is a future iteration.
-
-All career progress is stored locally in the app/browser on the device.
+The GitHub Actions APK is a debug-signed test build, not a Play Store release-signed package.

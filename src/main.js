@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { createFootballerModel, animateFootballer } from './player-model.js';
 import { createFirstPersonArms, animateFirstPersonArms } from './first-person-arms.js';
+import { startCityMode } from './city.js';
+import { loadMixamoPack, createMixamoActor } from './mixamo-character.js';
 import './style.css';
 
 const app = document.querySelector('#app');
@@ -25,6 +27,8 @@ const defaults = {
 let career = loadCareer();
 let currentPage = 'home';
 let feedbackTimer = null;
+let introPending = true;
+let citySession = null;
 
 function loadCareer() {
   try {
@@ -64,14 +68,36 @@ function toast(message) {
 function nav(page) {
   currentPage = page;
   if (page === 'stadium') { startMatch(); return; }
+  if (page === 'city') { startCity(); return; }
   render();
+}
+function dismissIntro(){
+  const intro=document.querySelector('#montionIntro');
+  if(!intro)return;
+  introPending=false;intro.classList.add('leaving');
+  setTimeout(()=>intro.remove(),850);
+  try{if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});}catch{}
+}
+function startCity(){
+  if(!career.player){document.querySelector('#creator')?.classList.remove('hidden');return;}
+  currentPage='city';
+  document.querySelector('.bottom-nav')?.remove();
+  document.querySelector('.app-shell')?.style.setProperty('display','none');
+  citySession=startCityMode({
+    career,
+    onExit:()=>{citySession=null;render();},
+    onActivity:(activity)=>doActivity(activity),
+    onMatch:()=>{citySession=null;render();startMatch();}
+  });
 }
 function render() {
   const p = career.player;
   app.innerHTML = `
+    ${introPending?'<div id="montionIntro"><div class="intro-grid"></div><div class="intro-orbit"></div><div class="intro-logo"><div class="intro-emblem">M</div><div class="intro-word">MONTION</div><div class="intro-rule"></div><div class="intro-sub">FOOTBALL CAREER EXPERIENCE</div></div><button class="intro-enter" id="introEnter">TOUCH TO ENTER</button><div class="intro-version">MONTION STUDIOS · BETA 0.3.0</div></div>':''}
+    <div class="landscape-warning hidden" id="landscapeWarning"><strong>ROTATE YOUR DEVICE</strong><span>Montion dirancang untuk dimainkan dalam mode landscape.</span></div>
     <div class="app-shell">
       <header class="topbar">
-        <div class="brand"><div class="brand-mark">M</div><div>MONTION<small>FOOTBALL CAREER / BETA 0.2</small></div></div>
+        <div class="brand"><div class="brand-mark">M</div><div>MONTION<small>FOOTBALL CAREER / BETA 0.3</small></div></div>
         <div class="top-right">
           <div class="pill">🪙 <strong id="moneyText">₡ ${career.money.toLocaleString('id-ID')}</strong></div>
           <div class="pill">⭐ LV. <strong>${career.level}</strong></div>
@@ -82,6 +108,7 @@ function render() {
     <nav class="bottom-nav"><div class="nav-inner">
       <button class="nav-btn ${currentPage==='home'?'active':''}" data-nav="home"><span>⌂</span>BERANDA</button>
       <button class="nav-btn ${currentPage==='career'?'active':''}" data-nav="career"><span>♙</span>KARIER</button>
+      <button class="nav-btn ${currentPage==='city'?'active':''}" data-nav="city"><span>⌖</span>KOTA</button>
       <button class="nav-btn ${currentPage==='stadium'?'active':''}" data-nav="stadium"><span>⚽</span>STADION</button>
       <button class="nav-btn ${currentPage==='home'?'':' '}" data-nav="house"><span>⌂</span>RUMAH</button>
     </div></nav>
@@ -106,6 +133,12 @@ function render() {
   document.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click',()=>nav(b.dataset.nav)));
   bindCreator();
   renderPage();
+  if(introPending){
+    const enter=document.querySelector('#introEnter');
+    document.querySelector('#montionIntro')?.addEventListener('click',dismissIntro,{once:true});
+    enter?.addEventListener('click',e=>{e.stopPropagation();dismissIntro();});
+    setTimeout(()=>{if(introPending)dismissIntro();},5200);
+  }
 }
 function bindCreator() {
   document.querySelectorAll('[data-mode-choice]').forEach(b=>b.addEventListener('click',()=>{
@@ -291,7 +324,7 @@ function clamp(v,a,b) { return Math.max(a,Math.min(b,v)); }
 
 /* -------------------- THREE.JS MATCH ENGINE -------------------- */
 let engine=null;
-function startMatch() {
+async function startMatch() {
   if(!career.player) { document.querySelector('#creator')?.classList.remove('hidden'); return; }
   currentPage='stadium';
   const glyphs=career.controlMode==='PS'?{shoot:'○',pass:'✕',through:'△',tackle:'□'}:career.controlMode==='Casual'?{shoot:'GO',pass:'PASS',through:'THRU',tackle:'DEF'}:{shoot:'B',pass:'A',through:'Y',tackle:'X'};
@@ -433,7 +466,7 @@ function initEngine() {
   function makePlayer(color,accent=0xffffff,number=10,goalkeeper=false) {
     return createFootballerModel(color,accent,{number,seed:Number(number),goalkeeper});
   }
-  const player=makePlayer(0x245be2,0x15223c,career.player?.number || 10);scene.add(player);
+  let player=makePlayer(0x245be2,0x15223c,career.player?.number || 10);scene.add(player);
   const povArms=createFirstPersonArms(0x245be2);camera.add(povArms);
   player.visible=false; // The POV camera sits inside the head; first-person arms remain visible.
   function createMatchBallTexture(){
@@ -472,8 +505,8 @@ function initEngine() {
     const m=makePlayer(0xd74b3f,0x4a211c,i+2);m.position.set(p[0],0,p[1]);scene.add(m);
     opponents.push({mesh:m,home:new THREE.Vector3(p[0],0,p[1]),speed:5+(i%3)*.5,velocity:new THREE.Vector3(),role:i<4?'DEF':'MID'});
   });
-  const homeKeeper=makePlayer(0xe5c94e,0x28343a,1,true);homeKeeper.position.set(-51,0,0);scene.add(homeKeeper);
-  const awayKeeper=makePlayer(0x4dbb87,0x183a38,1,true);awayKeeper.position.set(51,0,0);scene.add(awayKeeper);
+  let homeKeeper=makePlayer(0xe5c94e,0x28343a,1,true);homeKeeper.position.set(-51,0,0);scene.add(homeKeeper);
+  let awayKeeper=makePlayer(0x4dbb87,0x183a38,1,true);awayKeeper.position.set(51,0,0);scene.add(awayKeeper);
   const clock=new THREE.Clock();
   const state={
     scene,camera,renderer,player,ball,allies,opponents,homeKeeper,awayKeeper,povArms,clock,elapsed:0,matchLength:360,
@@ -644,7 +677,8 @@ function initEngine() {
     if(sprint&&mag>.2)career.stamina=Math.max(0,career.stamina-dt*(2.3/physicalRecovery));
     else career.stamina=Math.min(100,career.stamina+dt*.18*physicalRecovery);
     const actualSpeed=oldPlayer.distanceTo(player.position)/Math.max(dt,.001);
-    animateFootballer(player,actualSpeed,state.elapsed,{sprint,carrying:state.hasBall});
+    if(state.mixamoPlayer){state.mixamoPlayer.play(sprint?'Sprint':actualSpeed>.45?'Run':'Idle');state.mixamoPlayer.update(dt);}
+    else animateFootballer(player,actualSpeed,state.elapsed,{sprint,carrying:state.hasBall});
     animateFirstPersonArms(povArms,actualSpeed,state.elapsed,sprint,state.hasBall);
     const bob=mag>.08?Math.abs(Math.sin(state.elapsed*(sprint?12:8)))*.025:0;
     camera.position.set(player.position.x,1.66+bob,player.position.z);
@@ -663,7 +697,7 @@ function initEngine() {
       else target.x+=clamp(ball.position.x*.08,-5,6);
       const before=a.mesh.position.clone(),moved=moveToward(a.mesh,target,a.speed*(state.aiCarrier===a?1.08:1),dt);
       a.velocity.set((a.mesh.position.x-before.x)/Math.max(dt,.001),0,(a.mesh.position.z-before.z)/Math.max(dt,.001));
-      animateFootballer(a.mesh,moved,state.elapsed,{phase:i*.63,carrying:state.aiCarrier===a});
+      if(a.mixamo){a.mixamo.play(moved>.5?'Run':'Idle');a.mixamo.update(dt);}else animateFootballer(a.mesh,moved,state.elapsed,{phase:i*.63,carrying:state.aiCarrier===a});
     });
 
     // Only the two closest defenders press; the other players protect their lanes.
@@ -680,7 +714,7 @@ function initEngine() {
       else target.x+=clamp(ball.position.x*.08,-5,4);
       const before=a.mesh.position.clone(),moved=moveToward(a.mesh,target,a.speed*(pressers.has(a)?1.12:.88),dt);
       a.velocity.set((a.mesh.position.x-before.x)/Math.max(dt,.001),0,(a.mesh.position.z-before.z)/Math.max(dt,.001));
-      animateFootballer(a.mesh,moved,state.elapsed,{phase:i*.79,carrying:state.enemyCarrier===a});
+      if(a.mixamo){a.mixamo.play(moved>.5?'Run':'Idle');a.mixamo.update(dt);}else animateFootballer(a.mesh,moved,state.elapsed,{phase:i*.79,carrying:state.enemyCarrier===a});
       if(state.hasBall&&a.mesh.position.distanceTo(player.position)<1.35&&Math.random()<dt*.16){
         state.hasBall=false;state.enemyCarrier=a;state.enemyCarrierTime=0;state.playerPassChain=false;state.lastPossession=1;toastInMatch('POSSESSION LOST');
       }
@@ -688,8 +722,9 @@ function initEngine() {
 
     const homeKeeperTarget=new THREE.Vector3(-51,0,ball.position.x<-30?clamp(ball.position.z*.8,-3.1,3.1):0);
     const awayKeeperTarget=new THREE.Vector3(51,0,ball.position.x>30?clamp(ball.position.z*.8,-3.1,3.1):0);
-    animateFootballer(homeKeeper,moveToward(homeKeeper,homeKeeperTarget,5.4,dt),state.elapsed,{phase:1.7});
-    animateFootballer(awayKeeper,moveToward(awayKeeper,awayKeeperTarget,5.4,dt),state.elapsed,{phase:2.4});
+    const homeKeeperSpeed=moveToward(homeKeeper,homeKeeperTarget,5.4,dt),awayKeeperSpeed=moveToward(awayKeeper,awayKeeperTarget,5.4,dt);
+    if(state.homeKeeperMixamo){state.homeKeeperMixamo.play(homeKeeperSpeed>.4?'Run':'Idle');state.homeKeeperMixamo.update(dt);}else animateFootballer(homeKeeper,homeKeeperSpeed,state.elapsed,{phase:1.7});
+    if(state.awayKeeperMixamo){state.awayKeeperMixamo.play(awayKeeperSpeed>.4?'Run':'Idle');state.awayKeeperMixamo.update(dt);}else animateFootballer(awayKeeper,awayKeeperSpeed,state.elapsed,{phase:2.4});
 
     if(state.pendingReceiver&&ball.position.distanceTo(state.pendingReceiver.mesh.position)<1.55&&ball.position.y<1.2){
       if(state.pendingTeam===0){state.aiCarrier=state.pendingReceiver;state.aiCarrierTime=0;state.hasBall=false;state.enemyCarrier=null;state.matchStats.passComplete++;toastInMatch('PASS COMPLETE');}
@@ -770,12 +805,28 @@ function initEngine() {
     if(engine!==state)return;
     const dt=Math.min(.04,clock.getDelta());update(dt);renderer.render(scene,camera);
   }
-  state.dispose=()=>{renderer.setAnimationLoop(null);renderer.dispose();scene.traverse(o=>{if(o.geometry)o.geometry.dispose();});};
+  state.dispose=()=>{renderer.setAnimationLoop(null);renderer.dispose();state.mixamoPlayer?.dispose();state.mixamoActors?.forEach(a=>a.dispose());state.homeKeeperMixamo?.dispose();state.awayKeeperMixamo?.dispose();scene.traverse(o=>{if(o.geometry)o.geometry.dispose();});};
   renderer.setAnimationLoop(animate);
   const resize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);};
   addEventListener('resize',resize);
   state.dispose=(()=>{const old=state.dispose;return()=>{removeEventListener('resize',resize);old();};})();
   engine=state;
+  loadMixamoPack().then(pack=>{
+    if(engine!==state||state.ended)return;
+    const replace=(old)=>{
+      const actor=createMixamoActor(pack),pos=old.position.clone(),rot=old.rotation.clone();
+      scene.remove(old);actor.root.position.copy(pos);actor.root.rotation.copy(rot);scene.add(actor.root);
+      return actor;
+    };
+    state.mixamoPlayer=replace(player);player=state.mixamoPlayer.root;state.player=player;
+    state.mixamoActors=[];
+    allies.forEach(a=>{a.mixamo=replace(a.mesh);a.mesh=a.mixamo.root;state.mixamoActors.push(a.mixamo);});
+    opponents.forEach(a=>{a.mixamo=replace(a.mesh);a.mesh=a.mixamo.root;state.mixamoActors.push(a.mixamo);});
+    state.homeKeeperMixamo=replace(homeKeeper);state.awayKeeperMixamo=replace(awayKeeper);
+    homeKeeper=state.homeKeeperMixamo.root;awayKeeper=state.awayKeeperMixamo.root;
+    state.homeKeeper=homeKeeper;state.awayKeeper=awayKeeper;
+    toastInMatch('MIXAMO CHARACTER & MOTIONS LOADED');
+  }).catch(()=>{});
   toastInMatch('KICK OFF! Drag kanan untuk melihat, joystick kiri untuk bergerak.');
   syncScore();
 }
