@@ -9,7 +9,7 @@ const geometry = {
   upperArm: new THREE.CapsuleGeometry(0.082, 0.28, 5, 9),
   lowerArm: new THREE.CapsuleGeometry(0.067, 0.27, 5, 9),
   thigh: new THREE.CapsuleGeometry(0.12, 0.35, 5, 10),
-  calf: new THREE.CapsuleGeometry(0.085, 0.34, 5, 10),
+  calf: new THREE.CapsuleGeometry(0.08, 0.23, 5, 10),
   shorts: new THREE.BoxGeometry(0.52, 0.27, 0.37),
   hand: new THREE.SphereGeometry(0.075, 10, 8),
   boot: new THREE.SphereGeometry(1, 12, 9),
@@ -139,14 +139,14 @@ export function createFootballerModel(teamColor, accentColor = 0xffffff, options
     group.add(hip);
     part(hip, geometry.thigh, shortsMat, [0, -0.215, 0], [0.98, 1, 0.98]);
     const knee = new THREE.Group();
-    knee.position.y = -0.43;
+    knee.position.y = -0.32;
     hip.add(knee);
-    part(knee, geometry.calf, socks, [0, -0.205, 0]);
+    part(knee, geometry.calf, socks, [0, -0.17, 0]);
     // Sock band and shin guard highlight.
-    part(knee, new THREE.CylinderGeometry(0.085, 0.085, 0.06, 10), trim, [0, -0.055, 0]);
-    part(knee, new THREE.BoxGeometry(0.072, 0.19, 0.025), white, [0, -0.2, 0.079]);
-    part(knee, geometry.boot, bootMat, [0, -0.405, 0.085], [0.72, 0.36, 1.25]);
-    part(knee, new THREE.BoxGeometry(0.11, 0.018, 0.24), dark, [0, -0.47, 0.09]);
+    part(knee, new THREE.CylinderGeometry(0.085, 0.085, 0.06, 10), trim, [0, -0.045, 0]);
+    part(knee, new THREE.BoxGeometry(0.072, 0.19, 0.025), white, [0, -0.17, 0.079]);
+    part(knee, geometry.boot, bootMat, [0, -0.29, 0.105], [0.13, 0.075, 0.25]);
+    part(knee, new THREE.BoxGeometry(0.11, 0.018, 0.24), dark, [0, -0.35, 0.09]);
     legs.push({ hip, knee, side });
   }
 
