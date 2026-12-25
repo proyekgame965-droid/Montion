@@ -134,7 +134,7 @@ export function startCityMode({career,onExit,onActivity,onMatch}){
     {x:-17,z:79,title:'MONTION PARK',desc:'Recovery dan aktivitas santai',color:'#76dfa7',action:'rest'},
     {x:51,z:43,title:'MONTION ARENA',desc:'Masuk ke pertandingan',color:'#e28d7c',action:'stadium'}
   ];
-  const player=createFootballerModel(0x245be2,0x15223c,{number:career.player?.number||10,seed:3});player.position.set(0,0,17);scene.add(player);
+  let player=createFootballerModel(0x245be2,0x15223c,{number:career.player?.number||10,seed:3});player.position.set(0,0,17);scene.add(player);
   const npcs=[],npcColors=[0x795c45,0x8b4f39,0x496b66,0x6a718b,0x96714c,0x435b43];
   for(let i=0;i<8;i++){const npc=createFootballerModel(npcColors[i%6],0x202c2a,{number:i+1,seed:i+1});npc.position.set(-62+(i%4)*38,0,i<4?-5:49);npc.scale.setScalar(.92);scene.add(npc);npcs.push({mesh:npc,x:npc.position.x,z:npc.position.z,phase:i*1.37});}
   const state={player,npcs,clock:new THREE.Clock(),yaw:Math.PI,pitch:-.12,input:{x:0,y:0},sprint:false,elapsed:0,activePlace:null,disposed:false,keys:{}};
@@ -142,7 +142,7 @@ export function startCityMode({career,onExit,onActivity,onMatch}){
   loadMixamoPack().then(pack=>{
     if(state.disposed)return;
     mixamo=createMixamoActor(pack);const pos=player.position.clone();
-    scene.remove(player);mixamo.root.position.copy(pos);mixamo.root.rotation.y=player.rotation.y;scene.add(mixamo.root);state.player=mixamo.root;
+    scene.remove(player);mixamo.root.position.copy(pos);mixamo.root.rotation.y=player.rotation.y;scene.add(mixamo.root);player=mixamo.root;state.player=player;
   }).catch(()=>{});
   const $=id=>root.querySelector('#'+id),notify=(txt)=>{const t=$('cityToast');t.textContent=txt;t.classList.add('show');clearTimeout(t._timer);t._timer=setTimeout(()=>t.classList.remove('show'),2200);};
   const forward=()=>new THREE.Vector3(Math.sin(state.yaw),0,-Math.cos(state.yaw));
