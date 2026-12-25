@@ -245,6 +245,7 @@ function doActivity(type) {
   career.hydration=clamp(career.hydration,0,100);
   career.sleep=clamp(career.sleep,0,100);
   career.morale=clamp(career.morale,0,100);
+  career.money=Math.max(0,career.money);
   career.lastActivity=names[type];
   save(); renderPage(); toast(names[type]+' selesai. Kondisi pemain diperbarui.');
 }
@@ -255,6 +256,7 @@ let engine=null;
 function startMatch() {
   if(!career.player) { document.querySelector('#creator')?.classList.remove('hidden'); return; }
   currentPage='stadium';
+  const glyphs=career.controlMode==='PS'?{shoot:'○',pass:'✕',through:'△',tackle:'□'}:career.controlMode==='Casual'?{shoot:'GO',pass:'PASS',through:'THRU',tackle:'DEF'}:{shoot:'B',pass:'A',through:'Y',tackle:'X'};
   document.querySelector('.bottom-nav')?.remove();
   document.querySelector('.app-shell')?.classList.add('match-hidden');
   document.querySelector('#stadiumScreen')?.remove();
@@ -270,10 +272,10 @@ function startMatch() {
       <div class="joystick" id="joystick"><div class="stick-knob" id="stickKnob"></div></div>
       <div class="action-cluster">
         <button class="action-btn sprint" data-game-action="sprint"><em>»</em>SPRINT</button>
-        <button class="action-btn shoot" data-game-action="shoot"><em>◉</em><span id="shootLabel">SHOOT</span></button>
-        <button class="action-btn pass" data-game-action="pass"><em id="passSymbol">✕</em><span id="passLabel">PASS</span></button>
-        <button class="action-btn through" data-game-action="through"><em id="throughSymbol">△</em>THRU</button>
-        <button class="action-btn tackle" data-game-action="tackle"><em id="tackleSymbol">□</em>STEAL</button>
+        <button class="action-btn shoot" data-game-action="shoot"><em id="shootSymbol">${glyphs.shoot}</em><span id="shootLabel">SHOOT</span></button>
+        <button class="action-btn pass" data-game-action="pass"><em id="passSymbol">${glyphs.pass}</em><span id="passLabel">PASS</span></button>
+        <button class="action-btn through" data-game-action="through"><em id="throughSymbol">${glyphs.through}</em>THRU</button>
+        <button class="action-btn tackle" data-game-action="tackle"><em id="tackleSymbol">${glyphs.tackle}</em>STEAL</button>
       </div>
       <div class="control-mode">DRAG RIGHT SIDE TO LOOK · ${career.controlMode.toUpperCase()} CONTROLS</div>
     </div>
@@ -444,6 +446,7 @@ function initEngine() {
     state.ballVelocity.copy(dir.multiplyScalar(isThrough?21:16));
     state.ballVelocity.y=isThrough?1.6:.7;state.hasBall=false;state.statsPass=true;state.matchStats.passes++;
     state.lastPossession=0;
+    if(best)state.matchStats.passComplete++;
   }
   function shootBall() {
     if(!state.hasBall && ball.position.distanceTo(player.position)>2.4){toastInMatch('Bola belum dikuasai');return;}
